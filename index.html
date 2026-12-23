@@ -45,13 +45,19 @@ summary{cursor:pointer;font-weight:700;padding:6px 0;color:var(--mut)}
 .swatch{display:flex;gap:10px;flex-wrap:wrap}.swatch button{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
 .swatch button.on{box-shadow:0 0 0 3px var(--fg)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;border:0;background:none;padding:16px 4px;font-weight:800;color:var(--mut)}
+nav button{font-size:13px;flex:1;border:0;background:none;padding:16px 4px;font-weight:800;color:var(--mut)}
 nav button.on{color:var(--c);box-shadow:inset 0 3px 0 var(--c)}
 #toast{position:fixed;left:16px;right:16px;bottom:92px;background:#0b1b3a;color:#fff;border-radius:12px;padding:13px;text-align:center;font-weight:700}
 #aviso{background:#fff3cd;border-color:#e0b000}
 #guardar{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom,0px));box-shadow:0 0 0 6px #fff}
 #cats button{padding:9px 3px;min-height:46px;font-size:13px}
 #bolsa{grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+.ap{padding:10px 0;border-top:1px solid var(--line)}
+.apr{margin-top:6px}.apr input{flex:1;padding:8px}
+.apr .mini{flex:0 0 auto;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;font-size:14px;font-weight:700}
+.apr .mini.on{background:var(--c);border-color:var(--c);color:var(--on)}
+.item .mini{border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;font-size:14px;font-weight:700}
+.bar.mal i{background:var(--out)}
 </style></head><body>
 <header>
   <div class="top"><span>Disponible</span><button id="gear" aria-label="Ajustes">⚙</button></div>
@@ -90,8 +96,44 @@ nav button.on{color:var(--c);box-shadow:inset 0 3px 0 var(--c)}
     <div class="row" style="margin-top:10px"><div><span class="mut">Ingresos</span><div class="big in" id="r-in"></div></div><div><span class="mut">Egresos</span><div class="big out" id="r-out"></div></div></div>
     <p id="r-neto" style="font-weight:700;margin-bottom:0"></p>
   </div>
+  <div class="card"><h2>Mis aportaciones</h2>
+    <span class="mut">Total aportado</span><div class="big" id="ap-total"></div>
+    <p class="mut" style="margin:0">Aparte de tu Disponible.</p>
+    <div id="ap-lista" style="margin-top:8px"></div>
+    <details id="ap-form"><summary id="ap-titulo">＋ Agregar aportación</summary>
+      <label for="ap-nombre">Nombre</label><input id="ap-nombre" maxlength="30">
+      <label for="ap-saldo">¿Cuánto tenés aportado hoy?</label><input id="ap-saldo" type="number" inputmode="decimal" min="0" step="0.01">
+      <label for="ap-cuota">¿Cuánto aportás al mes?</label><input id="ap-cuota" type="number" inputmode="decimal" min="0" step="0.01">
+      <label for="ap-sale">¿Cómo sale la plata?</label>
+      <select id="ap-sale"><option value="">Me la descuentan del sueldo</option><option value="banco">La pago del Banco</option><option value="efectivo">La pago en Efectivo</option><option value="academia">La pago de la Academia</option></select>
+      <button class="btn" id="ap-guardar">Guardar aportación</button>
+      <button class="btn sec" id="ap-quitar" hidden>Quitar esta aportación</button>
+    </details>
+  </div>
   <div class="card"><h2>En qué se fue</h2><div id="r-cats"></div></div>
   <div class="card"><h2>Movimientos del mes</h2><div id="r-movs"></div></div>
+</section>
+
+<section id="v-presupuesto" hidden>
+  <div class="card"><h2 id="pr-titulo">Presupuesto del mes</h2>
+    <div class="row"><div><span class="mut">Presupuesto</span><div class="big" id="pr-total"></div></div><div><span class="mut">Gastado</span><div class="big" id="pr-gasto"></div></div></div>
+    <p id="pr-queda" style="font-weight:700;margin-bottom:4px"></p>
+    <p class="mut" id="pr-todo" style="margin:0"></p>
+  </div>
+  <div id="pr-lista"></div>
+  <div class="card">
+    <details id="pr-form"><summary id="pr-ftitulo">＋ Agregar un gasto fijo</summary>
+      <label for="pr-nombre">Nombre</label><input id="pr-nombre" maxlength="30">
+      <label for="pr-monto">Presupuesto al mes</label><input id="pr-monto" type="number" inputmode="decimal" min="0" step="0.01">
+      <label for="pr-grupo">Grupo</label><select id="pr-grupo"><option>Hogar</option><option>Academia</option><option>Personales</option></select>
+      <button class="btn" id="pr-guardar">Guardar</button>
+      <button class="btn sec" id="pr-quitar" hidden>Quitar este gasto</button>
+    </details>
+    <details id="pr-pegar"><summary>Pegar una lista</summary>
+      <textarea id="pr-texto" rows="9" placeholder="Hogar; Alimentación; 3500" aria-label="Lista"></textarea>
+      <button class="btn sec" id="pr-cargar">Cargar lista</button>
+    </details>
+  </div>
 </section>
 
 <section id="v-deudas" hidden>
@@ -122,14 +164,14 @@ nav button.on{color:var(--c);box-shadow:inset 0 3px 0 var(--c)}
     <button class="btn" data-copia>Guardar copia</button><button class="btn sec" data-recuperar>Recuperar copia</button></div>
   <div class="card"><h2>Saldos de hoy</h2><p class="mut">Si no cuadra con lo que tenés, escribí el monto real.</p><div class="saldos"></div></div>
   <div class="card"><h2>Categorías (una por línea)</h2>
-    <label for="c-out">Egresos</label><textarea id="c-out" rows="8"></textarea>
+    <p class="mut">Si tenés presupuesto, los botones de egreso salen de ahí.</p><label for="c-out">Egresos</label><textarea id="c-out" rows="8"></textarea>
     <label for="c-in">Ingresos</label><textarea id="c-in" rows="4"></textarea>
     <button class="btn sec" id="c-save">Guardar categorías</button></div>
   <div class="card"><h2>Tarjeta</h2><div class="row"><div><label for="corte">Día de corte</label><input id="corte" type="number" min="2" max="28"></div><div><label for="vence">Día de pago</label><input id="vence" type="number" min="1" max="28"></div></div>
     <button class="btn sec" id="t-save">Guardar fechas</button></div>
 </section>
 </main>
-<nav><button data-view="anotar">Anotar</button><button data-view="resumen">Resumen</button><button data-view="deudas">Deudas</button></nav>
+<nav><button data-view="anotar">Anotar</button><button data-view="resumen">Resumen</button><button data-view="presupuesto">Presupuesto</button><button data-view="deudas">Deudas</button></nav>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="app.js"></script>

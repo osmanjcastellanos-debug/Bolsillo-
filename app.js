@@ -57,7 +57,8 @@ function paintForm(){
   Array.prototype.forEach.call($('tipo').children,function(b){b.className=b.dataset.v===F.tipo?'on':''});
   var mover=F.tipo==='mover', cats=F.tipo==='ingreso'?S.cfg.catIn:catsEgreso().concat(['Pagar deuda']);
   if(cats.indexOf(F.cat)<0) F.cat=null;
-  $('z-cat').hidden=mover;$('z-bolsa').hidden=mover;$('z-mover').hidden=!mover;
+  var dp=esPago()&&S.deudas.filter(function(x){return x.id===F.pago})[0], pl=!!(dp&&dp.planilla);
+  $('z-cat').hidden=mover;$('z-bolsa').hidden=mover||pl;$('z-mover').hidden=!mover;$('z-planilla').hidden=!pl;
   opts('cats',pares(cats),F.cat,'cat');
   $('z-pago').hidden=!esPago();
   if(esPago()){
@@ -87,6 +88,7 @@ function guardar(){
         d=abiertas().filter(function(x){return x.id===F.pago})[0];
         if(!d){toast('Elegí cuál deuda');return}
         if(v>r2(d.capital+d.interes)){toast('Es más de lo que debés: '+L(d.capital+d.interes));return}
+        if(d.planilla){delete m.bolsa;m.planilla=true;}
         m.ref='deuda';m.refId=d.id;m.categoria='Deuda: '+d.nombre;
         m.antes={capital:d.capital,cuotas:d.cuotas};
       }
@@ -101,9 +103,9 @@ function guardar(){
 function orden(a,b){return a.fecha===b.fecha?b.creado-a.creado:(a.fecha<b.fecha?1:-1)}
 function item(m){
   var t=m.tipo==='mover'?NOM[m.de]+' → '+NOM[m.a]:m.categoria;
-  var neutro=m.tipo==='mover'||m.tipo==='aporte';
-  var cls=m.tipo==='gasto'?'out':(neutro?'':'in'), s=m.tipo==='gasto'?'−':(neutro?'':'+');
-  return '<div class="item"><div class="w"><b>'+esc(t)+'</b><br><small>'+esc(m.fecha)+(m.bolsa?' · '+NOM[m.bolsa]:'')+(m.nota?' · '+esc(m.nota):'')+'</small></div><b class="'+cls+'">'+s+L(m.monto)+'</b><button class="x" data-borrar="'+esc(m.id)+'" aria-label="Borrar">✕</button></div>';
+  var neutro=m.tipo==='mover'||m.tipo==='aporte'||m.planilla;
+  var cls=neutro?'':(m.tipo==='gasto'?'out':'in'), s=neutro?'':(m.tipo==='gasto'?'−':'+');
+  return '<div class="item"><div class="w"><b>'+esc(t)+'</b><br><small>'+esc(m.fecha)+(m.bolsa?' · '+NOM[m.bolsa]:(m.planilla?' · Planilla':''))+(m.nota?' · '+esc(m.nota):'')+'</small></div><b class="'+cls+'">'+s+L(m.monto)+'</b><button class="x" data-borrar="'+esc(m.id)+'" aria-label="Borrar">✕</button></div>';
 }
 function lista(a,vacio){return a.length?a.map(item).join(''):'<p class="mut">'+vacio+'</p>'}
 function borrar(id){
@@ -119,7 +121,7 @@ function borrar(id){
 
 /* ---- resumen ---- */
 var mes=hoy().slice(0,7);
-function cuenta(m){return m.tipo!=='mover'&&!m.ajuste&&m.tipo!=='prestamo'&&m.tipo!=='aporte'&&m.ref!=='tarjeta'}
+function cuenta(m){return m.tipo!=='mover'&&!m.ajuste&&m.tipo!=='prestamo'&&m.tipo!=='aporte'&&!m.planilla&&m.ref!=='tarjeta'}
 function paintResumen(){
   var k={};k[hoy().slice(0,7)]=1;S.movs.forEach(function(m){k[m.fecha.slice(0,7)]=1});
   var ks=Object.keys(k).sort().reverse();if(ks.indexOf(mes)<0)mes=ks[0];
@@ -195,7 +197,7 @@ function paintPresupuesto(){
   $('pr-titulo').textContent='Presupuesto de '+MESES[+k.slice(5)-1];
   $('pr-total').textContent=L(total);$('pr-gasto').textContent=L(gasto);
   $('pr-queda').textContent=!total?'Todavía no tenés presupuesto.':(gasto<=total?'Te quedan '+L(total-gasto):'Te pasaste por '+L(gasto-total));
-  var cuotas=abiertas().reduce(function(s,d){return s+Math.min(d.cuota,d.capital+d.interes)},0);
+  var cuotas=abiertas().filter(function(d){return !d.planilla}).reduce(function(s,d){return s+Math.min(d.cuota,d.capital+d.interes)},0);
   var ap=S.aportes.reduce(function(s,f){return s+(f.bolsa?f.cuota:0)},0);
   $('pr-todo').textContent=total?'Con cuotas'+(ap?' y aportes':'')+' necesitás '+L(total+cuotas+ap)+' al mes.':'';
   $('pr-lista').innerHTML=GRUPOS.map(function(g){
@@ -247,25 +249,54 @@ function cargarLista(){
 }
 
 /* ---- deudas ---- */
+/* días que hay para pagar si se compra en la fecha f (lo del día de corte entra al siguiente) */
+function diasPara(f){
+  var c=S.cfg.corte,v=S.cfg.vence;
+  var corte=new Date(f.getFullYear(),f.getMonth()+(f.getDate()<c?0:1),c);
+  var vence=new Date(corte.getFullYear(),corte.getMonth()+(v>c?0:1),v);
+  return Math.round((vence-f)/864e5);
+}
+function consejoTarjeta(){
+  var c=S.cfg.corte,n=new Date();
+  /* tramos desde el día de corte (esas compras ya entran al siguiente), sobre un mes de 31 días */
+  var tr=[[c,c+9,'✅ Mejor momento'],[c+10,c+19,'👍 Bien'],[c+20,c+30,'⚠️ Poco tiempo']];
+  var filas=tr.map(function(t){
+    var d1=((t[0]-1)%31)+1,d2=((t[1]-1)%31)+1;
+    var f=function(d){return diasPara(new Date(2027,d>=c?0:1,d))};
+    return '<div class="item"><div class="w"><b>Del '+d1+' al '+d2+'</b><br><small>'+t[2]+'</small></div><b>'+f(d2)+' a '+f(d1)+' días</b></div>'}).join('');
+  return '<h2 style="margin-top:14px">¿Cuándo conviene usarla?</h2><p><b>Si comprás hoy, tenés '+diasPara(new Date(n.getFullYear(),n.getMonth(),n.getDate()))+' días para pagar.</b></p>'+filas+'<p class="mut">Sirve si pagás la factura completa. Los días son aproximados.</p>';
+}
 function paintDeudas(){
   var a=abiertas();
   $('d-mes').textContent=L(a.reduce(function(s,d){return s+Math.min(d.cuota,d.capital+d.interes)},0));
   $('d-falta').textContent=L(a.reduce(function(s,d){return s+d.capital},0));
   $('d-lista').innerHTML=S.deudas.length?S.deudas.slice().sort(function(x,y){return (x.capital<=0.5)-(y.capital<=0.5)||x.dia-y.dia}).map(function(d){
     var p=d.inicial>0?Math.round((1-d.capital/d.inicial)*100):0;
-    return '<div class="item"><div class="w"><b>'+esc(d.nombre)+'</b><div class="bar"><i style="width:'+Math.max(0,Math.min(100,p))+'%"></i></div><small>'+(d.capital>0.5?'Falta '+L(d.capital)+' · '+L(d.cuota)+' el día '+esc(d.dia)+' · '+esc(d.cuotas)+' cuotas':'Pagada ✓')+'</small></div><button class="x" data-quitar="'+esc(d.id)+'" aria-label="Quitar deuda">✕</button></div>'}).join(''):'<p class="mut">Sin deudas.</p>';
+    return '<div class="item"><div class="w"><b>'+esc(d.nombre)+'</b><div class="bar"><i style="width:'+Math.max(0,Math.min(100,p))+'%"></i></div><small>'+(d.capital>0.5?'Falta '+L(d.capital)+' · '+L(d.cuota)+' el día '+esc(d.dia)+' · '+esc(d.cuotas)+' cuotas'+(d.planilla?' · planilla':''):'Pagada ✓')+'</small></div><button class="mini" data-deuda="'+esc(d.id)+'">Editar</button><button class="x" data-quitar="'+esc(d.id)+'" aria-label="Quitar deuda">✕</button></div>'}).join(''):'<p class="mut">Sin deudas.</p>';
   var t=tarjeta(), tarde=t.pend>0&&hoy()>t.vence;
-  $('tarjeta').innerHTML=(t.pend>0?'<p class="'+(tarde?'out':'')+'"><b>Por pagar: '+L(t.pend)+'</b><br>'+(tarde?'Venció el ':'Antes del ')+t.vence+'</p>':'<p>No tenés factura pendiente.</p>')+'<p class="mut">Compras que entran al próximo corte: '+L(t.ciclo)+'</p>';
+  $('tarjeta').innerHTML=(t.pend>0?'<p class="'+(tarde?'out':'')+'"><b>Por pagar: '+L(t.pend)+'</b><br>'+(tarde?'Venció el ':'Antes del ')+t.vence+'</p>':'<p>No tenés factura pendiente.</p>')+'<p class="mut">Compras que entran al próximo corte: '+L(t.ciclo)+'</p>'+consejoTarjeta();
 }
-function agregarDeuda(){
+var deudaEdit=null;
+function formDeuda(d){
+  deudaEdit=d?d.id:null;
+  $('d-titulo').textContent=d?'Editar '+d.nombre:'＋ Agregar una deuda nueva';
+  var v=d?[d.nombre,d.capital,d.cuota,d.cuotas,d.dia,d.interes||'']:['','','','','',''];
+  ['d-nombre','d-capital','d-cuota','d-plazo','d-dia','d-interes'].forEach(function(i,n){$(i).value=v[n]});
+  $('d-como').value=d&&d.planilla?'planilla':'';$('d-entro').value='';$('d-zentro').hidden=!!d;
+  $('nueva').open=!!d;
+  if(d)$('nueva').scrollIntoView({block:'start'});
+}
+function guardarDeuda(){
   var n=$('d-nombre').value.trim(),cap=num('d-capital'),cuota=num('d-cuota'),plazo=parseInt($('d-plazo').value,10),dia=parseInt($('d-dia').value,10),int=num('d-interes')||0,entro=$('d-entro').value;
-  if(!n||!(cap>0)||!(cuota>0)||!(plazo>0)||!(dia>=1&&dia<=31)){toast('Faltan datos de la deuda');return}
-  var d={id:uid(),nombre:n,capital:cap,inicial:cap,cuota:cuota,cuotas:plazo,dia:dia,interes:Math.max(0,int)};
+  var vieja=deudaEdit&&S.deudas.filter(function(x){return x.id===deudaEdit})[0];
+  var pagada=vieja&&cap===0;
+  if(!n||!(cap>0||pagada)||!(cuota>0)||!(plazo>0||pagada)||!(dia>=1&&dia<=31)){toast('Faltan datos de la deuda');return}
   if(cambiar(function(){
-    S.deudas.push(d);
-    if(entro)S.movs.push({id:uid(),tipo:'prestamo',categoria:'Préstamo recibido: '+n,bolsa:entro,monto:cap,fecha:hoy(),nota:'',creado:Date.now()});
-    ['d-nombre','d-capital','d-cuota','d-plazo','d-dia','d-interes','d-entro'].forEach(function(i){$(i).value=''});$('nueva').open=false;
-  })) toast('Deuda guardada');
+    var d=deudaEdit&&S.deudas.filter(function(x){return x.id===deudaEdit})[0];
+    if(!d){d={id:uid(),inicial:cap};S.deudas.push(d);
+      if(entro)S.movs.push({id:uid(),tipo:'prestamo',categoria:'Préstamo recibido: '+n,bolsa:entro,monto:cap,fecha:hoy(),nota:'',creado:Date.now()});}
+    d.nombre=n;d.capital=cap;d.inicial=Math.max(d.inicial||0,cap);d.cuota=cuota;d.cuotas=pagada?0:plazo;d.dia=dia;d.interes=Math.max(0,int);d.planilla=$('d-como').value==='planilla';
+  })){formDeuda(null);toast('Deuda guardada')}
 }
 
 /* ---- ajustes ---- */
@@ -349,7 +380,8 @@ document.addEventListener('click',function(e){
   else if(b.parentNode.id==='tipo'){F.tipo=d.v;F.cat=null;F.pago=null;paintForm()}
   else if(b.id==='guardar')guardar();
   else if(d.borrar)borrar(d.borrar);
-  else if(b.id==='d-add')agregarDeuda();
+  else if(b.id==='d-add')guardarDeuda();
+  else if(d.deuda)formDeuda(S.deudas.filter(function(x){return x.id===d.deuda})[0]);
   else if(d.aportar)aportar(d.aportar);
   else if(d.pre)formPre(S.presupuesto.filter(function(x){return x.id===d.pre})[0]);
   else if(b.id==='pr-guardar')guardarPre();
@@ -359,7 +391,7 @@ document.addEventListener('click',function(e){
   else if(b.id==='ap-guardar')guardarAporte();
   else if(b.id==='ap-quitar')quitarAporte();
   else if(d.quitar){var q=S.deudas.filter(function(x){return x.id===d.quitar})[0];
-    if(q&&confirm('¿Quitar la deuda "'+q.nombre+'"? Los pagos ya anotados se quedan.'))cambiar(function(){S.deudas=S.deudas.filter(function(x){return x.id!==d.quitar})})}
+    if(q&&confirm('¿Quitar la deuda "'+q.nombre+'"? Los pagos ya anotados se quedan.'))if(cambiar(function(){S.deudas=S.deudas.filter(function(x){return x.id!==d.quitar})}))formDeuda(null)}
   else if(d.color){cambiar(function(){S.cfg.color=d.color});pintarColor()}
   else if(b.hasAttribute('data-saldos'))guardarSaldos(b);
   else if(b.hasAttribute('data-copia'))copia();

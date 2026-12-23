@@ -81,6 +81,7 @@ nav button.on{color:var(--c);box-shadow:inset 0 3px 0 var(--c)}
     <input id="monto" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-label="Monto">
     <div id="z-cat"><label>Categoría</label><div class="opt" id="cats"></div></div>
     <div id="z-pago" hidden><label>¿Qué vas a pagar?</label><div id="pagos" class="opt"></div></div>
+    <p class="mut" id="z-planilla" hidden>Se descuenta por planilla: baja la deuda y no toca tu Disponible.</p>
     <div id="z-bolsa"><label id="l-bolsa">Pagué con</label><div class="opt" id="bolsa"></div></div>
     <div id="z-mover" hidden><label>Sale de</label><div class="opt" id="de"></div><label>Entra a</label><div class="opt" id="a"></div></div>
     <details id="mas"><summary>Fecha y nota</summary><label for="fecha">Fecha</label><input id="fecha" type="date"><label for="nota">Nota</label><input id="nota" maxlength="80"></details>
@@ -143,15 +144,17 @@ nav button.on{color:var(--c);box-shadow:inset 0 3px 0 var(--c)}
   </div>
   <div class="card"><h2>Tarjeta de crédito</h2><div id="tarjeta"></div></div>
   <div class="card">
-    <details id="nueva"><summary>＋ Agregar una deuda nueva</summary>
+    <details id="nueva"><summary id="d-titulo">＋ Agregar una deuda nueva</summary>
       <label for="d-nombre">Nombre</label><input id="d-nombre" maxlength="40">
       <label for="d-capital">¿Cuánto debés?</label><input id="d-capital" type="number" inputmode="decimal" min="0" step="0.01">
       <div class="row"><div><label for="d-cuota">Cuota al mes</label><input id="d-cuota" type="number" inputmode="decimal" min="0" step="0.01"></div>
-      <div><label for="d-plazo">Plazo (cuotas)</label><input id="d-plazo" type="number" inputmode="numeric" min="1" step="1"></div></div>
+      <div><label for="d-plazo">Cuotas que faltan</label><input id="d-plazo" type="number" inputmode="numeric" min="1" step="1"></div></div>
       <div class="row"><div><label for="d-dia">Día de pago</label><input id="d-dia" type="number" inputmode="numeric" min="1" max="31"></div>
       <div><label for="d-interes">Interés al mes (L)</label><input id="d-interes" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div></div>
-      <label for="d-entro">¿Te entregaron la plata?</label>
-      <select id="d-entro"><option value="">No, o ya la anoté</option><option value="banco">Sí, al Banco</option><option value="efectivo">Sí, en Efectivo</option><option value="academia">Sí, a la Academia</option></select>
+      <label for="d-como">¿Cómo la pagás?</label>
+      <select id="d-como"><option value="">La pago yo</option><option value="planilla">Se descuenta por planilla</option></select>
+      <div id="d-zentro"><label for="d-entro">¿Te entregaron la plata?</label>
+      <select id="d-entro"><option value="">No, o ya la anoté</option><option value="banco">Sí, al Banco</option><option value="efectivo">Sí, en Efectivo</option><option value="academia">Sí, a la Academia</option></select></div>
       <button class="btn" id="d-add">Guardar deuda</button>
     </details>
   </div>

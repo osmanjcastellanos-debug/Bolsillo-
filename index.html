@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1553d6">
+<title>Bolsillo</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--c:#1553d6;--on:#fff;--bg:#e3edff;--card:#fff;--fg:#0b1b3a;--mut:#4d5b78;--line:#c9d6ef;--in:#08794c;--out:#c0341d}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,Roboto,sans-serif;padding-bottom:84px}
+header{background:var(--c);color:var(--on);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.top button{background:none;border:0;color:var(--on);font-size:26px;padding:0 4px}
+#total{font-size:36px;font-weight:800;margin:2px 0 8px}
+.pk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pk div{background:rgba(255,255,255,.18);border-radius:10px;padding:6px 8px;font-size:12px;min-width:0}
+.pk b{display:block;font-size:14px;overflow-wrap:anywhere}
+main{padding:12px;max-width:560px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 10px}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit;width:100%;border:2px solid var(--line);border-radius:12px;padding:11px;background:#fff;min-width:0}
+label{display:block;font-size:13px;color:var(--mut);font-weight:700;margin:8px 0 4px}
+#monto{font-size:34px;font-weight:800;text-align:right}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;padding:11px 4px;border-radius:12px;border:2px solid var(--line);background:#fff;font-weight:700}
+.seg button.on,.opt button.on{background:var(--c);border-color:var(--c);color:var(--on)}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+.opt button{padding:12px 4px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:14px;font-weight:600;min-width:0}
+.btn{width:100%;background:var(--c);color:var(--on);border:0;border-radius:14px;padding:15px;font-weight:800;margin-top:12px}
+.btn.sec{background:#fff;color:var(--fg);border:2px solid var(--line)}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.item{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .w{flex:1;min-width:0;overflow-wrap:anywhere}
+.item small,.mut{color:var(--mut);font-size:13px}
+.in{color:var(--in)}.out{color:var(--out)}
+.x{background:none;border:0;color:var(--mut);padding:8px;font-size:18px}
+.bar{height:8px;background:var(--bg);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c)}
+.big{font-size:24px;font-weight:800}
+summary{cursor:pointer;font-weight:700;padding:6px 0;color:var(--mut)}
+.swatch{display:flex;gap:10px;flex-wrap:wrap}.swatch button{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
+.swatch button.on{box-shadow:0 0 0 3px var(--fg)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;padding:16px 4px;font-weight:800;color:var(--mut)}
+nav button.on{color:var(--c);box-shadow:inset 0 3px 0 var(--c)}
+#toast{position:fixed;left:16px;right:16px;bottom:92px;background:#0b1b3a;color:#fff;border-radius:12px;padding:13px;text-align:center;font-weight:700}
+#aviso{background:#fff3cd;border-color:#e0b000}
+#guardar{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom,0px));box-shadow:0 0 0 6px #fff}
+#cats button{padding:9px 3px;min-height:46px;font-size:13px}
+#bolsa{grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+</style></head><body>
+<header>
+  <div class="top"><span>Disponible</span><button id="gear" aria-label="Ajustes">⚙</button></div>
+  <div id="total">—</div>
+  <div class="pk"><div>Banco<b id="p-banco"></b></div><div>Efectivo<b id="p-efectivo"></b></div><div>Academia<b id="p-academia"></b></div></div>
+</header>
+<main>
+<section id="v-inicio" hidden>
+  <div class="card">
+    <h2>Para empezar</h2>
+    <p class="mut">Si tenés una copia de tus datos, recuperala primero.</p>
+    <button class="btn sec" data-recuperar>Recuperar copia</button>
+    <p class="mut">Después escribí cuánto tenés hoy de verdad.</p>
+    <div class="saldos"></div>
+  </div>
+</section>
+
+<section id="v-anotar" hidden>
+  <div class="card">
+    <div class="seg" id="tipo"><button data-v="gasto">Egreso</button><button data-v="ingreso">Ingreso</button><button data-v="mover">Mover plata</button></div>
+    <input id="monto" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-label="Monto">
+    <div id="z-cat"><label>Categoría</label><div class="opt" id="cats"></div></div>
+    <div id="z-pago" hidden><label>¿Qué vas a pagar?</label><div id="pagos" class="opt"></div></div>
+    <div id="z-bolsa"><label id="l-bolsa">Pagué con</label><div class="opt" id="bolsa"></div></div>
+    <div id="z-mover" hidden><label>Sale de</label><div class="opt" id="de"></div><label>Entra a</label><div class="opt" id="a"></div></div>
+    <details id="mas"><summary>Fecha y nota</summary><label for="fecha">Fecha</label><input id="fecha" type="date"><label for="nota">Nota</label><input id="nota" maxlength="80"></details>
+    <button class="btn" id="guardar">Guardar</button>
+  </div>
+  <div class="card" id="aviso" hidden>Hace días que no guardás una copia. <button class="btn sec" data-copia>Guardar copia ahora</button></div>
+  <div class="card"><h2>Lo último</h2><div id="ultimos"></div></div>
+</section>
+
+<section id="v-resumen" hidden>
+  <div class="card">
+    <select id="mes" aria-label="Mes"></select>
+    <div class="row" style="margin-top:10px"><div><span class="mut">Ingresos</span><div class="big in" id="r-in"></div></div><div><span class="mut">Egresos</span><div class="big out" id="r-out"></div></div></div>
+    <p id="r-neto" style="font-weight:700;margin-bottom:0"></p>
+  </div>
+  <div class="card"><h2>En qué se fue</h2><div id="r-cats"></div></div>
+  <div class="card"><h2>Movimientos del mes</h2><div id="r-movs"></div></div>
+</section>
+
+<section id="v-deudas" hidden>
+  <div class="card"><h2>Tus deudas</h2>
+    <div class="row"><div><span class="mut">Cuotas al mes</span><div class="big" id="d-mes"></div></div><div><span class="mut">Falta en total</span><div class="big" id="d-falta"></div></div></div>
+    <div id="d-lista" style="margin-top:8px"></div>
+  </div>
+  <div class="card"><h2>Tarjeta de crédito</h2><div id="tarjeta"></div></div>
+  <div class="card">
+    <details id="nueva"><summary>＋ Agregar una deuda nueva</summary>
+      <label for="d-nombre">Nombre</label><input id="d-nombre" maxlength="40">
+      <label for="d-capital">¿Cuánto debés?</label><input id="d-capital" type="number" inputmode="decimal" min="0" step="0.01">
+      <div class="row"><div><label for="d-cuota">Cuota al mes</label><input id="d-cuota" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      <div><label for="d-plazo">Plazo (cuotas)</label><input id="d-plazo" type="number" inputmode="numeric" min="1" step="1"></div></div>
+      <div class="row"><div><label for="d-dia">Día de pago</label><input id="d-dia" type="number" inputmode="numeric" min="1" max="31"></div>
+      <div><label for="d-interes">Interés al mes (L)</label><input id="d-interes" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div></div>
+      <label for="d-entro">¿Te entregaron la plata?</label>
+      <select id="d-entro"><option value="">No, o ya la anoté</option><option value="banco">Sí, al Banco</option><option value="efectivo">Sí, en Efectivo</option><option value="academia">Sí, a la Academia</option></select>
+      <button class="btn" id="d-add">Guardar deuda</button>
+    </details>
+  </div>
+</section>
+
+<section id="v-ajustes" hidden>
+  <div class="card"><h2>Color</h2><div class="swatch" id="colores"></div></div>
+  <div class="card"><h2>Copia de tus datos</h2>
+    <p class="mut">Tus datos están solo en este celular. Guardá una copia cada semana.</p>
+    <button class="btn" data-copia>Guardar copia</button><button class="btn sec" data-recuperar>Recuperar copia</button></div>
+  <div class="card"><h2>Saldos de hoy</h2><p class="mut">Si no cuadra con lo que tenés, escribí el monto real.</p><div class="saldos"></div></div>
+  <div class="card"><h2>Categorías (una por línea)</h2>
+    <label for="c-out">Egresos</label><textarea id="c-out" rows="8"></textarea>
+    <label for="c-in">Ingresos</label><textarea id="c-in" rows="4"></textarea>
+    <button class="btn sec" id="c-save">Guardar categorías</button></div>
+  <div class="card"><h2>Tarjeta</h2><div class="row"><div><label for="corte">Día de corte</label><input id="corte" type="number" min="2" max="28"></div><div><label for="vence">Día de pago</label><input id="vence" type="number" min="1" max="28"></div></div>
+    <button class="btn sec" id="t-save">Guardar fechas</button></div>
+</section>
+</main>
+<nav><button data-view="anotar">Anotar</button><button data-view="resumen">Resumen</button><button data-view="deudas">Deudas</button></nav>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body></html>
